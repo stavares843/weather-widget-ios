@@ -309,7 +309,7 @@ const WeatherScreen: React.FC = () => {
                   </Text>
                   <Text style={[styles.bigTemp, text]}>{deg(weather.temperature)}</Text>
                   <Text style={[styles.condition, text]}>
-                    {weatherCodeToEmoji(weather.weatherCode)} {weatherCodeToText(weather.weatherCode)}
+                    {weatherCodeToEmoji(weather.weatherCode, weather.details?.isDay ?? true)} {weatherCodeToText(weather.weatherCode)}
                   </Text>
                   {weather.details ? (
                     <Text style={[styles.highLow, subtle]}>
@@ -410,7 +410,7 @@ const HourlyChart: React.FC<{ hours: HourlyPoint[]; deg: (c: number) => string; 
               <View style={styles.track}>
                 <View style={[styles.bar, { height: y + 8, backgroundColor: palette.accent }]} />
               </View>
-              <Text style={styles.hourIcon}>{weatherCodeToEmoji(h.weatherCode)}</Text>
+              <Text style={styles.hourIcon}>{weatherCodeToEmoji(h.weatherCode, h.isDay)}</Text>
               <Text style={[styles.hourTime, { color: palette.subtle }]}>{i === 0 ? 'Now' : h.time.slice(11, 13) + 'h'}</Text>
             </View>
           );

@@ -49,7 +49,7 @@ export const getCurrentWeather = async (
       latitude: String(latitude),
       longitude: String(longitude),
       current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m',
-      hourly: 'temperature_2m,weather_code,precipitation_probability',
+      hourly: 'temperature_2m,weather_code,precipitation_probability,is_day',
       daily: 'temperature_2m_max,temperature_2m_min,uv_index_max',
       forecast_hours: '12',
       forecast_days: '1',
@@ -82,6 +82,7 @@ export const getCurrentWeather = async (
       temperature: data.hourly.temperature_2m[i],
       weatherCode: data.hourly.weather_code[i],
       precipitationProbability: data.hourly.precipitation_probability?.[i] ?? null,
+      isDay: data.hourly.is_day?.[i] !== 0,
     }));
 
     return {

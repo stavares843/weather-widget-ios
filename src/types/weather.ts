@@ -17,6 +17,7 @@ export interface HourlyPoint {
   temperature: number; // °C
   weatherCode: number;
   precipitationProbability: number | null; // %
+  isDay: boolean;
 }
 
 export interface WeatherDetails {
@@ -48,15 +49,15 @@ export interface WeatherSnapshot {
   unit: 'C' | 'F';
 }
 
-// Weather codes to emoji mapping based on WMO codes
-export const weatherCodeToEmoji = (code: number): string => {
-  if (code === 0) return '☀️'; // Clear sky
-  if (code >= 1 && code <= 3) return '⛅️'; // Partly cloudy
+// Weather codes to emoji mapping based on WMO codes. At night, clear and cloudy skies use the moon.
+export const weatherCodeToEmoji = (code: number, isDay = true): string => {
+  if (code === 0 || code === 1) return isDay ? '☀️' : '🌙'; // Clear, mostly clear
+  if (code === 2 || code === 3) return isDay ? '⛅️' : '☁️'; // Partly cloudy, cloudy
   if (code >= 45 && code <= 48) return '🌫️'; // Fog
   if (code >= 51 && code <= 67) return '🌧️'; // Rain
   if (code >= 71 && code <= 77) return '❄️'; // Snow
   if (code >= 80 && code <= 99) return '⛈️'; // Thunderstorms
-  return '☀️'; // Default to sunny
+  return isDay ? '☀️' : '🌙';
 };
 
 // Short description of WMO weather codes
