@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useReducer, useEffect, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { WeatherData, WeatherSnapshot, Coordinates, Location } from '../types/weather';
+import { WeatherData, WeatherSnapshot, Coordinates, Location, weatherCodeToEmoji } from '../types/weather';
 import { saveWidgetSnapshot, updateLiveActivity } from '../services/widgetBridge';
 
 // State interface
@@ -11,6 +11,8 @@ interface WeatherState {
   savedLocation: Location | null;
   temperatureUnit: 'C' | 'F';
   locationPermissionGranted: boolean | null;
+  // True once saved location, unit and last weather have been read from storage
+  hydrated: boolean;
 }
 
 // Action types
@@ -21,7 +23,8 @@ type WeatherAction =
   | { type: 'CLEAR_ERROR' }
   | { type: 'SET_SAVED_LOCATION'; payload: Location | null }
   | { type: 'SET_TEMPERATURE_UNIT'; payload: 'C' | 'F' }
-  | { type: 'SET_LOCATION_PERMISSION'; payload: boolean };
+  | { type: 'SET_LOCATION_PERMISSION'; payload: boolean }
+  | { type: 'SET_HYDRATED' };
 
 // Initial state
 const initialState: WeatherState = {
@@ -31,6 +34,7 @@ const initialState: WeatherState = {
   savedLocation: null,
   temperatureUnit: 'C',
   locationPermissionGranted: null,
+  hydrated: false,
 };
 
 // Reducer
@@ -50,6 +54,8 @@ const weatherReducer = (state: WeatherState, action: WeatherAction): WeatherStat
       return { ...state, temperatureUnit: action.payload };
     case 'SET_LOCATION_PERMISSION':
       return { ...state, locationPermissionGranted: action.payload };
+    case 'SET_HYDRATED':
+      return { ...state, hydrated: true };
     default:
       return state;
   }
@@ -135,6 +141,8 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
       }
     } catch (error) {
       console.error('Error loading persisted data:', error);
+    } finally {
+      dispatch({ type: 'SET_HYDRATED' });
     }
   };
 
@@ -177,7 +185,7 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
     return {
       city: `${currentWeather.location.name}${currentWeather.location.country ? `, ${currentWeather.location.country}` : ''}`,
       temp: Math.round(temp),
-      emoji: getWeatherEmoji(currentWeather.weatherCode),
+      emoji: weatherCodeToEmoji(currentWeather.weatherCode, currentWeather.details?.isDay ?? true),
       updatedAt: currentWeather.timestamp,
       latitude: currentWeather.location.latitude,
       longitude: currentWeather.location.longitude,
@@ -211,15 +219,4 @@ export const useWeather = (): WeatherContextType => {
     throw new Error('useWeather must be used within a WeatherProvider');
   }
   return context;
-};
-
-// Helper function to get weather emoji
-const getWeatherEmoji = (code: number): string => {
-  if (code === 0) return '☀️'; // Clear sky
-  if (code >= 1 && code <= 3) return '⛅️'; // Partly cloudy
-  if (code >= 45 && code <= 48) return '🌫️'; // Fog
-  if (code >= 51 && code <= 67) return '🌧️'; // Rain
-  if (code >= 71 && code <= 77) return '❄️'; // Snow
-  if (code >= 80 && code <= 99) return '⛈️'; // Thunderstorms
-  return '☀️'; // Default to sunny
 };

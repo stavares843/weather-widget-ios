@@ -75,11 +75,11 @@ const WeatherScreen: React.FC = () => {
     }
   }, [getWidgetSnapshot, liveActivityOn]);
 
-  // ——— Initial load
+  // ——— Initial load, once the saved city has been read from storage
   useEffect(() => {
-    loadInitial();
+    if (state.hydrated) loadInitial();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [state.hydrated]);
 
   const loadInitial = useCallback(async () => {
     setLoading(true);
