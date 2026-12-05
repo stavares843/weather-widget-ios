@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useReducer, useEffect, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WeatherData, WeatherSnapshot, Coordinates, Location } from '../types/weather';
+import { saveWidgetSnapshot, updateLiveActivity } from '../services/widgetBridge';
 
 // State interface
 interface WeatherState {
@@ -105,11 +106,8 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
 
     const snapshot = getWidgetSnapshot();
     if (snapshot) {
-      // Import widgetBridge dynamically to avoid circular dependency
-      import('../services/widgetBridge').then(({ saveWidgetSnapshot, updateLiveActivity }) => {
-        saveWidgetSnapshot(snapshot);
-        updateLiveActivity(snapshot);
-      });
+      saveWidgetSnapshot(snapshot);
+      updateLiveActivity(snapshot);
     }
   }, [state.currentWeather, state.temperatureUnit]);
 
