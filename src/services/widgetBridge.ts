@@ -97,7 +97,7 @@ export const getAppGroupId = (): string => {
 };
 
 /**
- * Live Activity (Lock Screen and Dynamic Island), iOS 16.2+ only.
+ * Live Activity (Lock Screen and Dynamic Island), iOS 17.2+ only.
  * It shows the weather the app last fetched; iOS ends it after at most 8 hours.
  */
 const liveActivityPayload = (snapshot: WeatherSnapshot): string =>
@@ -106,6 +106,7 @@ const liveActivityPayload = (snapshot: WeatherSnapshot): string =>
     unit: snapshot.unit,
     temperature: Math.round(snapshot.temp),
     emoji: snapshot.emoji,
+    updatedAt: snapshot.updatedAt.getTime(),
   });
 
 export const isLiveActivitySupported = (): boolean => WidgetData !== null;

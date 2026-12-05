@@ -8,7 +8,7 @@ A React Native (Expo) weather app with a native iOS home screen widget and a Liv
 - Colours that follow the sky: blue, grey or dark by day depending on the weather, and a dark view at night
 - Celsius or Fahrenheit (km/h or mph for wind)
 - **Home screen widget** (WidgetKit): shows the saved city and fetches fresh weather on its own every 30 minutes, so it stays current without opening the app
-- **Live Activity** (ActivityKit, iOS 16.2+): "Show on Lock Screen" puts the current weather on the Lock Screen and in the Dynamic Island; it updates whenever the app refreshes
+- **Live Activity** (ActivityKit, iOS 17.2+, like the widget extension): "Show on Lock Screen" puts the current weather on the Lock Screen and in the Dynamic Island; it updates whenever the app refreshes
 
 <p align="center">
   <img src="docs/design-mockup.png" alt="Design mockup of the weather screen by day and at night" width="700"/>

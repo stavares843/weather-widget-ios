@@ -26,6 +26,10 @@ private struct LiveActivityPayload: Decodable {
   let unit: String
   let temperature: Int
   let emoji: String
+  /// When the weather was fetched, in milliseconds since 1970 (JavaScript Date.getTime())
+  let updatedAt: Double?
+
+  var updatedDate: Date { updatedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date() }
 }
 
 @objc(WidgetDataModule)
@@ -82,8 +86,9 @@ class WidgetDataModule: NSObject {
   @objc
   func startLiveActivity(_ json: String, resolver: @escaping RCTPromiseResolveBlock, rejecter: @escaping RCTPromiseRejectBlock) {
     #if canImport(ActivityKit)
-    guard #available(iOS 16.2, *) else {
-      rejecter("UNSUPPORTED", "Live Activities need iOS 16.2 or later", nil)
+    guard #available(iOS 17.2, *) else {
+      // The widget extension that draws the Live Activity requires iOS 17.2
+      rejecter("UNSUPPORTED", "Live Activities in this app need iOS 17.2 or later", nil)
       return
     }
     guard ActivityAuthorizationInfo().areActivitiesEnabled else {
@@ -95,7 +100,7 @@ class WidgetDataModule: NSObject {
       return
     }
 
-    let state = WeatherActivityAttributes.ContentState(temperature: p.temperature, emoji: p.emoji, updatedAt: Date())
+    let state = WeatherActivityAttributes.ContentState(temperature: p.temperature, emoji: p.emoji, updatedAt: p.updatedDate)
     // Mark the content stale after an hour so iOS can show that it's old
     let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(60 * 60))
 
@@ -133,7 +138,7 @@ class WidgetDataModule: NSObject {
   @objc
   func updateLiveActivity(_ json: String, resolver: @escaping RCTPromiseResolveBlock, rejecter: @escaping RCTPromiseRejectBlock) {
     #if canImport(ActivityKit)
-    guard #available(iOS 16.2, *), let running = Activity<WeatherActivityAttributes>.activities.first else {
+    guard #available(iOS 17.2, *), let running = Activity<WeatherActivityAttributes>.activities.first else {
       resolver(false)
       return
     }
@@ -145,7 +150,7 @@ class WidgetDataModule: NSObject {
       startLiveActivity(json, resolver: resolver, rejecter: rejecter)
       return
     }
-    let state = WeatherActivityAttributes.ContentState(temperature: p.temperature, emoji: p.emoji, updatedAt: Date())
+    let state = WeatherActivityAttributes.ContentState(temperature: p.temperature, emoji: p.emoji, updatedAt: p.updatedDate)
     Task {
       await running.update(ActivityContent(state: state, staleDate: Date().addingTimeInterval(60 * 60)))
       resolver(true)
@@ -158,7 +163,7 @@ class WidgetDataModule: NSObject {
   @objc
   func endLiveActivity(_ resolver: @escaping RCTPromiseResolveBlock, rejecter: @escaping RCTPromiseRejectBlock) {
     #if canImport(ActivityKit)
-    guard #available(iOS 16.2, *) else {
+    guard #available(iOS 17.2, *) else {
       resolver(true)
       return
     }
@@ -176,7 +181,7 @@ class WidgetDataModule: NSObject {
   @objc
   func isLiveActivityRunning(_ resolver: @escaping RCTPromiseResolveBlock, rejecter: @escaping RCTPromiseRejectBlock) {
     #if canImport(ActivityKit)
-    if #available(iOS 16.2, *) {
+    if #available(iOS 17.2, *) {
       resolver(!Activity<WeatherActivityAttributes>.activities.isEmpty)
       return
     }
