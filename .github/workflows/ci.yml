@@ -22,15 +22,18 @@ jobs:
 
   ios-build:
     # Builds the app and the widget extension for the simulator, without signing.
-    # Xcode 15.4 matches React Native 0.74; newer Xcode versions can fail on its pods.
-    runs-on: macos-14
+    # React Native 0.74's pods build with Xcode 16.2; Xcode 16.3+ uses a newer clang that can fail on them.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-      - run: sudo xcode-select -s /Applications/Xcode_15.4.app
+      - name: Select Xcode 16.2 if installed
+        run: |
+          if [ -d /Applications/Xcode_16.2.app ]; then sudo xcode-select -s /Applications/Xcode_16.2.app; fi
+          xcodebuild -version
       - run: npm ci
       - run: pod install
         working-directory: ios
