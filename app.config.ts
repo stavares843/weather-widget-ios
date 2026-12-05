@@ -35,7 +35,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     favicon: './assets/favicon.png'
   },
   plugins: [
-    './plugins/withWidgetModule.js',
     'expo-location',
     [
       'expo-build-properties',
