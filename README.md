@@ -11,15 +11,9 @@ A React Native (Expo) weather app with a native iOS home screen widget and a Liv
 - **Live Activity** (ActivityKit, iOS 16.2+): "Show on Lock Screen" puts the current weather on the Lock Screen and in the Dynamic Island; it updates whenever the app refreshes
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/12cd09b4-bff6-4747-b8c0-a11deb144391" 
-       alt="Simulator Screenshot - iPhone 15 Pro - 2025-10-22 at 17 04 50" 
-       height="700px" 
-       style="border-radius:10px; margin-right:5px;"/>
-  <img src="https://github.com/user-attachments/assets/088388f5-fb21-4aef-ad4d-4f931999248d" 
-       alt="Simulator Screenshot - iPhone 15 Pro - 2025-10-22 at 17 00 51" 
-       height="700px" 
-       style="border-radius:10px;"/>
+  <img src="docs/design-mockup.png" alt="Design mockup of the weather screen by day and at night" width="700"/>
 </p>
+<p align="center"><em>Design mockup of the current screen with sample data, by day and at night. Not a screenshot from the simulator.</em></p>
 
 ## How it fits together
 - The app saves the current weather, location and unit to a shared App Group (`src/services/widgetBridge.ts` → `ios/WeatherApp/WidgetDataModule.swift`).
