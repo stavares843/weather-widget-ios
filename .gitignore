@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+
+# native build output (the ios/ project itself is committed: it holds the widget target)
+ios/Pods/
+ios/build/
+ios/DerivedData/
+xcuserdata/
+
+# the global gitignore on some machines skips Info.plist; these two are needed to build
+!ios/WeatherApp/Info.plist
+!ios/weather/Info.plist
