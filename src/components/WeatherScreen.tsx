@@ -326,7 +326,7 @@ const WeatherCard: React.FC<{
     <Text style={styles.location}>{country ? `${locationName}, ${country}` : locationName}</Text>
     <Text style={styles.icon}>{icon}</Text>
     <Text style={styles.temp}>{temperature}</Text>
-    <Text style={styles.updated}>Last updated: {lastUpdated.toLocaleTimeString()} GMT</Text>
+    <Text style={styles.updated}>Last updated: {lastUpdated.toLocaleTimeString()}</Text>
     <Pressable style={[styles.btn, styles.btnSuccess]} onPress={onRefresh}>
       <Text style={styles.btnText}>Refresh</Text>
     </Pressable>
