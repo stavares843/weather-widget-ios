@@ -3,8 +3,10 @@
 A React Native (Expo) weather app with a native iOS home screen widget and a Live Activity. Weather comes from [Open-Meteo](https://open-meteo.com), which needs no API key.
 
 ## Features
-- Current weather for your location or any city you search
-- Celsius or Fahrenheit
+- Current weather for your location or any city you search, with today's high and low
+- The next 12 hours as a chart, plus feels like, rain chance, wind and UV
+- Colours that follow the sky: blue, grey or dark by day depending on the weather, and a dark view at night
+- Celsius or Fahrenheit (km/h or mph for wind)
 - **Home screen widget** (WidgetKit): shows the saved city and fetches fresh weather on its own every 30 minutes, so it stays current without opening the app
 - **Live Activity** (ActivityKit, iOS 16.2+): "Show on Lock Screen" puts the current weather on the Lock Screen and in the Dynamic Island; it updates whenever the app refreshes
 
