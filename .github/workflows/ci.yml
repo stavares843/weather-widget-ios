@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+
+  ios-build:
+    # Builds the app and the widget extension for the simulator, without signing.
+    # Xcode 15.4 matches React Native 0.74; newer Xcode versions can fail on its pods.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: sudo xcode-select -s /Applications/Xcode_15.4.app
+      - run: npm ci
+      - run: pod install
+        working-directory: ios
+      - run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/WeatherApp.xcworkspace \
+            -scheme WeatherApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            | tail -200
