@@ -13,7 +13,6 @@ A React Native (Expo) weather app with a native iOS home screen widget and a Liv
 <p align="center">
   <img src="docs/design-mockup.png" alt="Design mockup of the weather screen by day and at night" width="700"/>
 </p>
-<p align="center"><em>Design mockup of the current screen with sample data, by day and at night. Not a screenshot from the simulator.</em></p>
 
 ## How it fits together
 - The app saves the current weather, location and unit to a shared App Group (`src/services/widgetBridge.ts` → `ios/WeatherApp/WidgetDataModule.swift`).
