@@ -178,6 +178,9 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
       temp: Math.round(temp),
       emoji: getWeatherEmoji(currentWeather.weatherCode),
       updatedAt: currentWeather.timestamp,
+      latitude: currentWeather.location.latitude,
+      longitude: currentWeather.location.longitude,
+      unit: temperatureUnit,
     };
   };
 

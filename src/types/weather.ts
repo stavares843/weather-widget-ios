@@ -24,6 +24,10 @@ export interface WeatherSnapshot {
   temp: number;
   emoji: string;
   updatedAt: Date;
+  // Used by the iOS widget to fetch fresh weather on its own
+  latitude: number;
+  longitude: number;
+  unit: 'C' | 'F';
 }
 
 // Weather codes to emoji mapping based on WMO codes

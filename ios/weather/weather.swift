@@ -15,11 +15,16 @@ private let WEATHER_KEY  = "widget_weather_data"
 
 // MARK: - Data Models
 
+/// What the app saves to the App Group (see src/services/widgetBridge.ts).
+/// latitude, longitude and unit are optional so older saved data still decodes.
 struct WeatherData: Codable {
-    let city: String
-    let temp: Double
-    let emoji: String
-    let updatedAt: Date
+    var city: String
+    var temp: Double
+    var emoji: String
+    var updatedAt: Date
+    var latitude: Double?
+    var longitude: Double?
+    var unit: String?
 }
 
 struct WeatherEntry: TimelineEntry {
@@ -32,17 +37,123 @@ struct WeatherEntry: TimelineEntry {
     static var placeholder: WeatherEntry {
         WeatherEntry(
             date: Date(),
-            city: "Loading...",
+            city: "Open the app",
             temperature: 0,
             emoji: "☀️",
             lastUpdated: Date()
         )
     }
+
+    init(date: Date, city: String, temperature: Int, emoji: String, lastUpdated: Date) {
+        self.date = date
+        self.city = city
+        self.temperature = temperature
+        self.emoji = emoji
+        self.lastUpdated = lastUpdated
+    }
+
+    init(_ w: WeatherData) {
+        self.init(date: Date(), city: w.city, temperature: Int(w.temp.rounded()), emoji: w.emoji, lastUpdated: w.updatedAt)
+    }
+}
+
+/// Same mapping as weatherCodeToEmoji in src/types/weather.ts (WMO weather codes).
+func weatherEmoji(for code: Int) -> String {
+    switch code {
+    case 0: return "☀️"
+    case 1...3: return "⛅️"
+    case 45...48: return "🌫️"
+    case 51...67: return "🌧️"
+    case 71...77: return "❄️"
+    case 80...99: return "⛈️"
+    default: return "☀️"
+    }
+}
+
+// MARK: - Storage
+
+enum WeatherStore {
+    static func load() -> WeatherData? {
+        guard let ud = UserDefaults(suiteName: APP_GROUP_ID) else { return nil }
+
+        let payload: Data
+        if let d = ud.data(forKey: WEATHER_KEY) {
+            payload = d
+        } else if let s = ud.string(forKey: WEATHER_KEY)?.data(using: .utf8) {
+            payload = s
+        } else {
+            return nil
+        }
+
+        let decoder = JSONDecoder()
+        // ISO8601 with or without fractional seconds (JavaScript's toISOString has them)
+        let isoFrac = ISO8601DateFormatter()
+        isoFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        decoder.dateDecodingStrategy = .custom { dec in
+            let c = try dec.singleValueContainer()
+            let s = try c.decode(String.self)
+            if let d = isoFrac.date(from: s) { return d }
+            if let d = ISO8601DateFormatter().date(from: s) { return d }
+            throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid ISO8601 date: \(s)"))
+        }
+        return try? decoder.decode(WeatherData.self, from: payload)
+    }
+
+    static func save(_ w: WeatherData) {
+        guard let ud = UserDefaults(suiteName: APP_GROUP_ID) else { return }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(w), let json = String(data: data, encoding: .utf8) {
+            ud.set(json, forKey: WEATHER_KEY)
+        }
+    }
+}
+
+// MARK: - Open-Meteo
+
+private struct OpenMeteoResponse: Decodable {
+    struct Current: Decodable {
+        let temperature_2m: Double
+        let weather_code: Int
+    }
+    let current: Current
+}
+
+/// Fetches current weather for the saved location. Calls back with nil on any failure.
+func fetchCurrentWeather(for saved: WeatherData, completion: @escaping (WeatherData?) -> Void) {
+    guard let lat = saved.latitude, let lon = saved.longitude else { return completion(nil) }
+
+    var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
+    components.queryItems = [
+        URLQueryItem(name: "latitude", value: String(lat)),
+        URLQueryItem(name: "longitude", value: String(lon)),
+        URLQueryItem(name: "current", value: "temperature_2m,weather_code"),
+        URLQueryItem(name: "temperature_unit", value: saved.unit == "F" ? "fahrenheit" : "celsius"),
+        URLQueryItem(name: "timezone", value: "auto"),
+    ]
+    guard let url = components.url else { return completion(nil) }
+
+    var request = URLRequest(url: url)
+    request.timeoutInterval = 15
+    URLSession.shared.dataTask(with: request) { data, response, _ in
+        guard let data,
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let decoded = try? JSONDecoder().decode(OpenMeteoResponse.self, from: data)
+        else { return completion(nil) }
+
+        var fresh = saved
+        fresh.temp = decoded.current.temperature_2m
+        fresh.emoji = weatherEmoji(for: decoded.current.weather_code)
+        fresh.updatedAt = Date()
+        completion(fresh)
+    }.resume()
 }
 
 // MARK: - Timeline Provider
 
 struct WeatherProvider: TimelineProvider {
+    /// How often the widget asks for fresh weather. iOS may refresh less often to save battery.
+    private let refreshInterval: TimeInterval = 30 * 60
 
     func placeholder(in context: Context) -> WeatherEntry {
         .placeholder
@@ -53,61 +164,23 @@ struct WeatherProvider: TimelineProvider {
             completion(.placeholder)
             return
         }
-        completion(loadWeatherData() ?? .placeholder)
+        completion(WeatherStore.load().map(WeatherEntry.init) ?? .placeholder)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<WeatherEntry>) -> Void) {
-        let now = Date()
-        if let entry = loadWeatherData() {
-            let next = Calendar.current.date(byAdding: .minute, value: 15, to: now)!
-            completion(Timeline(entries: [entry], policy: .after(next)))
-        } else {
-            let next = Calendar.current.date(byAdding: .minute, value: 1, to: now)!
+        let next = Date().addingTimeInterval(refreshInterval)
+
+        guard let saved = WeatherStore.load() else {
+            // Nothing saved yet: the app hasn't been opened. Saving in the app reloads the widget.
             completion(Timeline(entries: [.placeholder], policy: .after(next)))
-        }
-    }
-
-    // MARK: - Load Weather Data
-
-    private func loadWeatherData() -> WeatherEntry? {
-        guard let ud = UserDefaults(suiteName: APP_GROUP_ID) else { return nil }
-
-        let payloadData: Data?
-        if let d = ud.data(forKey: WEATHER_KEY) {
-            payloadData = d
-        } else if let s = ud.string(forKey: WEATHER_KEY)?.data(using: .utf8) {
-            payloadData = s
-        } else {
-            return nil
+            return
         }
 
-        do {
-            let decoder = JSONDecoder()
-
-            // Handle ISO8601 with optional fractional seconds
-            let isoFrac = ISO8601DateFormatter()
-            isoFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            decoder.dateDecodingStrategy = .custom { dec in
-                let c = try dec.singleValueContainer()
-                let s = try c.decode(String.self)
-                if let d = isoFrac.date(from: s) { return d }
-                if let d = ISO8601DateFormatter().date(from: s) { return d }
-                throw DecodingError.dataCorrupted(.init(
-                    codingPath: c.codingPath,
-                    debugDescription: "Invalid ISO8601 date: \(s)"
-                ))
+        fetchCurrentWeather(for: saved) { fresh in
+            if let fresh {
+                WeatherStore.save(fresh)
             }
-
-            let w = try decoder.decode(WeatherData.self, from: payloadData!)
-            return WeatherEntry(
-                date: Date(),
-                city: w.city,
-                temperature: Int(w.temp.rounded()),
-                emoji: w.emoji,
-                lastUpdated: w.updatedAt
-            )
-        } catch {
-            return nil
+            completion(Timeline(entries: [WeatherEntry(fresh ?? saved)], policy: .after(next)))
         }
     }
 }
