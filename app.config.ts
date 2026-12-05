@@ -18,6 +18,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: 'com.weatherapp.main',
     infoPlist: {
       NSLocationWhenInUseUsageDescription: 'This app uses your location to provide local weather information.',
+      NSSupportsLiveActivities: true,
     },
     entitlements: {
       'com.apple.security.application-groups': ['group.com.weatherapp.shared'],

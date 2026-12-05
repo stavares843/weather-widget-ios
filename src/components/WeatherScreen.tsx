@@ -19,6 +19,12 @@ import { useWeather } from '../context/WeatherContext';
 import { getCurrentLocation, LocationError, isLocationAvailable } from '../services/locationService';
 import { getCurrentWeather, searchLocations } from '../services/weatherApi';
 import { weatherCodeToEmoji, formatTemperature, celsiusToFahrenheit, Location } from '../types/weather';
+import {
+  endLiveActivity,
+  isLiveActivityRunning,
+  isLiveActivitySupported,
+  startLiveActivity,
+} from '../services/widgetBridge';
 
 const DEBOUNCE_MS = 350;
 
@@ -32,12 +38,34 @@ const WeatherScreen: React.FC = () => {
     setSavedLocation,
     setTemperatureUnit,
     setLocationPermission,
+    getWidgetSnapshot,
   } = useWeather();
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Location[]>([]);
   const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [liveActivityOn, setLiveActivityOn] = useState(false);
+
+  useEffect(() => {
+    isLiveActivityRunning().then(setLiveActivityOn);
+  }, []);
+
+  const toggleLiveActivity = useCallback(async () => {
+    try {
+      if (liveActivityOn) {
+        await endLiveActivity();
+        setLiveActivityOn(false);
+        return;
+      }
+      const snapshot = getWidgetSnapshot();
+      if (!snapshot) return;
+      await startLiveActivity(snapshot);
+      setLiveActivityOn(true);
+    } catch (e) {
+      Alert.alert('Lock Screen', e instanceof Error ? e.message : 'Could not start the Live Activity.');
+    }
+  }, [getWidgetSnapshot, liveActivityOn]);
 
   // ——— Initial load
   useEffect(() => {
@@ -246,6 +274,11 @@ const WeatherScreen: React.FC = () => {
               temperature={currentTemp}
               lastUpdated={state.currentWeather.timestamp}
               onRefresh={onRefresh}
+              liveActivity={
+                Platform.OS === 'ios' && isLiveActivitySupported()
+                  ? { on: liveActivityOn, onToggle: toggleLiveActivity }
+                  : undefined
+              }
             />
           ) : null}
         </ScrollView>
@@ -287,7 +320,8 @@ const WeatherCard: React.FC<{
   temperature: string;
   lastUpdated: Date;
   onRefresh: () => void;
-}> = ({ locationName, country, icon, temperature, lastUpdated, onRefresh }) => (
+  liveActivity?: { on: boolean; onToggle: () => void };
+}> = ({ locationName, country, icon, temperature, lastUpdated, onRefresh, liveActivity }) => (
   <View style={styles.card}>
     <Text style={styles.location}>{country ? `${locationName}, ${country}` : locationName}</Text>
     <Text style={styles.icon}>{icon}</Text>
@@ -296,6 +330,15 @@ const WeatherCard: React.FC<{
     <Pressable style={[styles.btn, styles.btnSuccess]} onPress={onRefresh}>
       <Text style={styles.btnText}>Refresh</Text>
     </Pressable>
+    {liveActivity ? (
+      <Pressable
+        style={[styles.btn, styles.btnPrimary, styles.btnSpaced]}
+        onPress={liveActivity.onToggle}
+        accessibilityRole="button"
+      >
+        <Text style={styles.btnText}>{liveActivity.on ? 'Remove from Lock Screen' : 'Show on Lock Screen'}</Text>
+      </Pressable>
+    ) : null}
   </View>
 );
 
@@ -403,6 +446,7 @@ const styles = StyleSheet.create({
   btn: { borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12 },
   btnPrimary: { backgroundColor: '#007AFF' },
   btnSuccess: { backgroundColor: '#34C759' },
+  btnSpaced: { marginTop: 10 },
   btnText: { color: '#fff', fontWeight: '600', fontSize: 16 },
 
   emptyIcon: { fontSize: 48, marginBottom: 8 },

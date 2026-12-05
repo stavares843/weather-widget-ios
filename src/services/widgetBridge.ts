@@ -7,6 +7,10 @@ interface WidgetDataModule {
   saveToAppGroup(data: string): Promise<boolean>;
   loadFromAppGroup(): Promise<string | null>;
   reloadWidgets(): Promise<boolean>;
+  startLiveActivity(data: string): Promise<boolean>;
+  updateLiveActivity(data: string): Promise<boolean>;
+  endLiveActivity(): Promise<boolean>;
+  isLiveActivityRunning(): Promise<boolean>;
 }
 
 // App Group identifier for iOS (shared between app and widget)
@@ -90,4 +94,48 @@ export const reloadWidgets = async (): Promise<void> => {
  */
 export const getAppGroupId = (): string => {
   return APP_GROUP_ID;
+};
+
+/**
+ * Live Activity (Lock Screen and Dynamic Island), iOS 16.2+ only.
+ * It shows the weather the app last fetched; iOS ends it after at most 8 hours.
+ */
+const liveActivityPayload = (snapshot: WeatherSnapshot): string =>
+  JSON.stringify({
+    city: snapshot.city,
+    unit: snapshot.unit,
+    temperature: Math.round(snapshot.temp),
+    emoji: snapshot.emoji,
+  });
+
+export const isLiveActivitySupported = (): boolean => WidgetData !== null;
+
+/** Starts the Live Activity. Rejects with a readable message if iOS refuses. */
+export const startLiveActivity = async (snapshot: WeatherSnapshot): Promise<void> => {
+  if (!WidgetData) throw new Error('Live Activities are only available in the iOS build');
+  await WidgetData.startLiveActivity(liveActivityPayload(snapshot));
+};
+
+/** Updates the running Live Activity, if any. Never throws. */
+export const updateLiveActivity = async (snapshot: WeatherSnapshot): Promise<void> => {
+  if (!WidgetData) return;
+  try {
+    await WidgetData.updateLiveActivity(liveActivityPayload(snapshot));
+  } catch (error) {
+    console.error('Failed to update Live Activity:', error);
+  }
+};
+
+export const endLiveActivity = async (): Promise<void> => {
+  if (!WidgetData) return;
+  await WidgetData.endLiveActivity();
+};
+
+export const isLiveActivityRunning = async (): Promise<boolean> => {
+  if (!WidgetData) return false;
+  try {
+    return await WidgetData.isLiveActivityRunning();
+  } catch {
+    return false;
+  }
 };

@@ -106,7 +106,10 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
     const snapshot = getWidgetSnapshot();
     if (snapshot) {
       // Import widgetBridge dynamically to avoid circular dependency
-      import('../services/widgetBridge').then(({ saveWidgetSnapshot }) => saveWidgetSnapshot(snapshot));
+      import('../services/widgetBridge').then(({ saveWidgetSnapshot, updateLiveActivity }) => {
+        saveWidgetSnapshot(snapshot);
+        updateLiveActivity(snapshot);
+      });
     }
   }, [state.currentWeather, state.temperatureUnit]);
 
