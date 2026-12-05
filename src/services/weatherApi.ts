@@ -36,7 +36,8 @@ export const searchLocations = async (query: string): Promise<Location[]> => {
 };
 
 /**
- * Get current weather for given coordinates
+ * Get current weather, today's high and low, and the next 12 hours for given coordinates.
+ * Temperatures are in °C; the UI converts them.
  */
 export const getCurrentWeather = async (
   coordinates: Coordinates,
@@ -44,17 +45,25 @@ export const getCurrentWeather = async (
 ): Promise<WeatherData> => {
   try {
     const { latitude, longitude } = coordinates;
-    
-    const response = await fetch(
-      `${WEATHER_API}?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code&timezone=auto`
-    );
-    
+    const params = new URLSearchParams({
+      latitude: String(latitude),
+      longitude: String(longitude),
+      current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m',
+      hourly: 'temperature_2m,weather_code,precipitation_probability',
+      daily: 'temperature_2m_max,temperature_2m_min,uv_index_max',
+      forecast_hours: '12',
+      forecast_days: '1',
+      timezone: 'auto',
+    });
+
+    const response = await fetch(`${WEATHER_API}?${params.toString()}`);
+
     if (!response.ok) {
       throw new Error(`Weather API error: ${response.status}`);
     }
 
     const data = await response.json();
-    
+
     if (!data.current) {
       throw new Error('No current weather data available');
     }
@@ -67,11 +76,28 @@ export const getCurrentWeather = async (
       longitude,
     };
 
+    const times: string[] = data.hourly?.time ?? [];
+    const hourly = times.map((time, i) => ({
+      time,
+      temperature: data.hourly.temperature_2m[i],
+      weatherCode: data.hourly.weather_code[i],
+      precipitationProbability: data.hourly.precipitation_probability?.[i] ?? null,
+    }));
+
     return {
       temperature: data.current.temperature_2m,
       weatherCode: data.current.weather_code,
       location: weatherLocation,
       timestamp: new Date(),
+      details: {
+        feelsLike: data.current.apparent_temperature,
+        windSpeed: data.current.wind_speed_10m,
+        uvMax: data.daily?.uv_index_max?.[0] ?? null,
+        high: data.daily?.temperature_2m_max?.[0] ?? data.current.temperature_2m,
+        low: data.daily?.temperature_2m_min?.[0] ?? data.current.temperature_2m,
+        isDay: data.current.is_day === 1,
+        hourly,
+      },
     };
   } catch (error) {
     console.error('Error fetching weather:', error);

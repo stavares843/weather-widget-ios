@@ -15,10 +15,18 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useWeather } from '../context/WeatherContext';
 import { getCurrentLocation, LocationError, isLocationAvailable } from '../services/locationService';
 import { getCurrentWeather, searchLocations } from '../services/weatherApi';
-import { weatherCodeToEmoji, formatTemperature, celsiusToFahrenheit, Location } from '../types/weather';
+import {
+  weatherCodeToEmoji,
+  weatherCodeToText,
+  celsiusToFahrenheit,
+  Location,
+  HourlyPoint,
+} from '../types/weather';
+import { skyPalette, SkyPalette } from '../theme/sky';
 import {
   endLiveActivity,
   isLiveActivityRunning,
@@ -185,274 +193,283 @@ const WeatherScreen: React.FC = () => {
     setTemperatureUnit(state.temperatureUnit === 'C' ? 'F' : 'C');
   }, [setTemperatureUnit, state.temperatureUnit]);
 
-  const currentTemp = useMemo(() => {
-    if (!state.currentWeather) return '';
-    const c = state.currentWeather.temperature;
-    const value = state.temperatureUnit === 'F' ? celsiusToFahrenheit(c) : c;
-    return formatTemperature(value, state.temperatureUnit);
-  }, [state.currentWeather, state.temperatureUnit]);
+  // Convert a °C value to the chosen unit, rounded, without the unit letter
+  const deg = useCallback(
+    (c: number) => `${Math.round(state.temperatureUnit === 'F' ? celsiusToFahrenheit(c) : c)}°`,
+    [state.temperatureUnit]
+  );
+
+  const weather = state.currentWeather;
+  // Before the first load, use the day palette for clear sky
+  const palette = useMemo(
+    () => skyPalette(weather?.weatherCode ?? 0, weather?.details?.isDay ?? true),
+    [weather]
+  );
 
   // ——— Renderers
   const renderSearchItem = useCallback(
     ({ item }: { item: Location }) => (
-      <Pressable style={styles.searchItem} onPress={() => onSelectLocation(item)}>
-        <Text style={styles.searchItemText}>
+      <Pressable
+        style={[styles.searchItem, { borderBottomColor: palette.glass }]}
+        onPress={() => onSelectLocation(item)}
+      >
+        <Text style={[styles.searchItemText, { color: palette.text }]}>
           {item.name}
           {item.region ? `, ${item.region}` : ''}
           {item.country ? `, ${item.country}` : ''}
         </Text>
       </Pressable>
     ),
-    [onSelectLocation]
+    [onSelectLocation, palette]
   );
 
   const keyExtractor = useCallback((item: Location) => `${item.latitude}-${item.longitude}`, []);
 
   // ——— UI
   const isSearching = query.trim().length > 0;
+  const text = { color: palette.text };
+  const subtle = { color: palette.subtle };
+  const glass = { backgroundColor: palette.glass };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="dark" />
+    <LinearGradient colors={palette.gradient} style={styles.fill}>
+      <SafeAreaView style={styles.fill}>
+        <StatusBar style={palette.statusBar} />
 
-      <Header onToggleUnit={toggleUnit} unit={state.temperatureUnit} />
-
-      <SearchBar value={query} onChangeText={onChangeQuery} />
-
-      {isSearching && (
-        <View style={styles.searchWrapper}>
-          {searching ? (
-            <View style={styles.searchLoading}>
-              <ActivityIndicator />
-              <Text style={styles.muted}>Searching…</Text>
-            </View>
-          ) : results.length ? (
-            <FlatList
-              data={results}
-              renderItem={renderSearchItem}
-              keyExtractor={keyExtractor}
-              keyboardShouldPersistTaps="handled"
-              style={styles.searchList}
-              contentContainerStyle={{ paddingVertical: 6 }}
-            />
-          ) : (
-            <EmptyState
-              icon="🔍"
-              title="No results"
-              text={`We couldn't find any locations matching “${query}”.`}
-              hint="Try a different city or check your spelling."
-            />
-          )}
+        <View style={styles.topBar}>
+          <TextInput
+            style={[styles.searchInput, glass, text]}
+            placeholder="Search for a city"
+            placeholderTextColor={palette.subtle}
+            value={query}
+            onChangeText={onChangeQuery}
+            autoCorrect={false}
+            clearButtonMode="while-editing"
+            returnKeyType="search"
+            onSubmitEditing={Keyboard.dismiss}
+          />
+          <Pressable
+            style={[styles.unitBtn, glass]}
+            onPress={toggleUnit}
+            accessibilityRole="button"
+            accessibilityLabel={`Show temperatures in ${state.temperatureUnit === 'C' ? 'Fahrenheit' : 'Celsius'}`}
+          >
+            <Text style={[styles.unitBtnText, text]}>°{state.temperatureUnit}</Text>
+          </Pressable>
         </View>
-      )}
 
-      {!isSearching && (
-        <ScrollView
-          style={styles.content}
-          contentContainerStyle={styles.scrollContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#007AFF" />}
-          keyboardShouldPersistTaps="handled"
-        >
-          {state.isLoading && !refreshing ? (
-            <Center>
-              <ActivityIndicator />
-              <Text style={styles.muted}>Loading weather…</Text>
-            </Center>
-          ) : state.error ? (
-            <ErrorState
-              message={state.error}
-              onRetry={() => {
-                clearError();
-                loadInitial();
-              }}
-            />
-          ) : state.currentWeather ? (
-            <WeatherCard
-              locationName={state.currentWeather.location.name}
-              country={state.currentWeather.location.country}
-              icon={weatherCodeToEmoji(state.currentWeather.weatherCode)}
-              temperature={currentTemp}
-              lastUpdated={state.currentWeather.timestamp}
-              onRefresh={onRefresh}
-              liveActivity={
-                Platform.OS === 'ios' && isLiveActivitySupported()
-                  ? { on: liveActivityOn, onToggle: toggleLiveActivity }
-                  : undefined
-              }
-            />
-          ) : null}
-        </ScrollView>
-      )}
-    </SafeAreaView>
+        {isSearching ? (
+          <View style={[styles.panel, glass, styles.searchPanel]}>
+            {searching ? (
+              <View style={styles.centerRow}>
+                <ActivityIndicator color={palette.text} />
+                <Text style={subtle}>Searching…</Text>
+              </View>
+            ) : results.length ? (
+              <FlatList
+                data={results}
+                renderItem={renderSearchItem}
+                keyExtractor={keyExtractor}
+                keyboardShouldPersistTaps="handled"
+              />
+            ) : (
+              <Text style={[styles.message, subtle]}>No places match “{query}”. Check the spelling or try a bigger city nearby.</Text>
+            )}
+          </View>
+        ) : (
+          <ScrollView
+            style={styles.fill}
+            contentContainerStyle={styles.scrollContent}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.text} />}
+            keyboardShouldPersistTaps="handled"
+          >
+            {state.isLoading && !refreshing ? (
+              <View style={styles.center}>
+                <ActivityIndicator color={palette.text} />
+                <Text style={subtle}>Loading weather…</Text>
+              </View>
+            ) : state.error ? (
+              <View style={[styles.panel, glass, styles.center]}>
+                <Text style={[styles.message, text]}>{state.error}</Text>
+                <Pressable
+                  style={[styles.btn, { backgroundColor: palette.accent }]}
+                  onPress={() => {
+                    clearError();
+                    loadInitial();
+                  }}
+                >
+                  <Text style={[styles.btnText, { color: palette.onAccent }]}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : weather ? (
+              <>
+                <View style={styles.hero}>
+                  <Text style={[styles.city, text]} numberOfLines={1}>
+                    {weather.location.name}
+                  </Text>
+                  <Text style={[styles.bigTemp, text]}>{deg(weather.temperature)}</Text>
+                  <Text style={[styles.condition, text]}>
+                    {weatherCodeToEmoji(weather.weatherCode)} {weatherCodeToText(weather.weatherCode)}
+                  </Text>
+                  {weather.details ? (
+                    <Text style={[styles.highLow, subtle]}>
+                      H {deg(weather.details.high)}   L {deg(weather.details.low)}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {weather.details?.hourly.length ? (
+                  <HourlyChart hours={weather.details.hourly} deg={deg} palette={palette} />
+                ) : null}
+
+                {weather.details ? (
+                  <View style={styles.stats}>
+                    <Stat label="Feels like" value={deg(weather.details.feelsLike)} palette={palette} />
+                    <Stat
+                      label="Rain chance"
+                      value={
+                        weather.details.hourly[0]?.precipitationProbability != null
+                          ? `${weather.details.hourly[0].precipitationProbability}%`
+                          : '–'
+                      }
+                      palette={palette}
+                    />
+                    <Stat
+                      label="Wind"
+                      value={
+                        state.temperatureUnit === 'F'
+                          ? `${Math.round(weather.details.windSpeed * 0.621371)} mph`
+                          : `${Math.round(weather.details.windSpeed)} km/h`
+                      }
+                      palette={palette}
+                    />
+                    <Stat
+                      label="UV max"
+                      value={weather.details.uvMax != null ? String(Math.round(weather.details.uvMax)) : '–'}
+                      palette={palette}
+                    />
+                  </View>
+                ) : null}
+
+                {Platform.OS === 'ios' && isLiveActivitySupported() ? (
+                  <Pressable
+                    style={[styles.btn, styles.wide, { backgroundColor: palette.accent }]}
+                    onPress={toggleLiveActivity}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.btnText, { color: palette.onAccent }]}>
+                      {liveActivityOn ? 'Remove from Lock Screen' : 'Show on Lock Screen'}
+                    </Text>
+                  </Pressable>
+                ) : null}
+
+                <Text style={[styles.updated, subtle]}>
+                  Updated {weather.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · pull to refresh
+                </Text>
+              </>
+            ) : (
+              <View style={[styles.panel, glass, styles.center]}>
+                <Text style={[styles.message, text]}>Search for a city to see its weather.</Text>
+              </View>
+            )}
+          </ScrollView>
+        )}
+      </SafeAreaView>
+    </LinearGradient>
   );
 };
 
 /* ——— Small presentational components ——— */
 
-const Header: React.FC<{ unit: 'C' | 'F'; onToggleUnit: () => void }> = ({ unit, onToggleUnit }) => (
-  <View style={styles.header}>
-    <Text style={styles.title}>Weather</Text>
-    <Pressable style={styles.unitBtn} onPress={onToggleUnit} accessibilityRole="button" accessibilityLabel="Toggle units">
-      <Text style={styles.unitBtnText}>°{unit}</Text>
-    </Pressable>
+const Stat: React.FC<{ label: string; value: string; palette: SkyPalette }> = ({ label, value, palette }) => (
+  <View style={[styles.stat, { backgroundColor: palette.glass }]}>
+    <Text style={[styles.statLabel, { color: palette.subtle }]}>{label}</Text>
+    <Text style={[styles.statValue, { color: palette.text }]}>{value}</Text>
   </View>
 );
 
-const SearchBar: React.FC<{ value: string; onChangeText: (t: string) => void }> = ({ value, onChangeText }) => (
-  <View style={styles.searchContainer}>
-    <TextInput
-      style={styles.searchInput}
-      placeholder="Search for a city…"
-      value={value}
-      onChangeText={onChangeText}
-      autoCorrect={false}
-      clearButtonMode="while-editing"
-      returnKeyType="search"
-      onSubmitEditing={Keyboard.dismiss}
-    />
-  </View>
-);
-
-const WeatherCard: React.FC<{
-  locationName: string;
-  country?: string;
-  icon: string;
-  temperature: string;
-  lastUpdated: Date;
-  onRefresh: () => void;
-  liveActivity?: { on: boolean; onToggle: () => void };
-}> = ({ locationName, country, icon, temperature, lastUpdated, onRefresh, liveActivity }) => (
-  <View style={styles.card}>
-    <Text style={styles.location}>{country ? `${locationName}, ${country}` : locationName}</Text>
-    <Text style={styles.icon}>{icon}</Text>
-    <Text style={styles.temp}>{temperature}</Text>
-    <Text style={styles.updated}>Last updated: {lastUpdated.toLocaleTimeString()}</Text>
-    <Pressable style={[styles.btn, styles.btnSuccess]} onPress={onRefresh}>
-      <Text style={styles.btnText}>Refresh</Text>
-    </Pressable>
-    {liveActivity ? (
-      <Pressable
-        style={[styles.btn, styles.btnPrimary, styles.btnSpaced]}
-        onPress={liveActivity.onToggle}
-        accessibilityRole="button"
-      >
-        <Text style={styles.btnText}>{liveActivity.on ? 'Remove from Lock Screen' : 'Show on Lock Screen'}</Text>
-      </Pressable>
-    ) : null}
-  </View>
-);
-
-const EmptyState: React.FC<{ icon: string; title: string; text: string; hint?: string }> = ({
-  icon,
-  title,
-  text,
-  hint,
-}) => (
-  <View style={styles.card}>
-    <Text style={styles.emptyIcon}>{icon}</Text>
-    <Text style={styles.cardTitle}>{title}</Text>
-    <Text style={styles.muted}>{text}</Text>
-    {hint ? <Text style={styles.hint}>{hint}</Text> : null}
-  </View>
-);
-
-const ErrorState: React.FC<{ message: string; onRetry: () => void }> = ({ message, onRetry }) => (
-  <View style={styles.card}>
-    <Text style={styles.error}>{message}</Text>
-    <Pressable style={[styles.btn, styles.btnPrimary]} onPress={onRetry}>
-      <Text style={styles.btnText}>Retry</Text>
-    </Pressable>
-  </View>
-);
-
-const Center: React.FC<{ children?: React.ReactNode }> = ({ children }) => (
-  <View style={styles.center}>{children}</View>
-);
+/** Next hours as columns: each dot sits higher the warmer that hour is. */
+const CHART_HEIGHT = 70;
+const HourlyChart: React.FC<{ hours: HourlyPoint[]; deg: (c: number) => string; palette: SkyPalette }> = ({
+  hours,
+  deg,
+  palette,
+}) => {
+  const temps = hours.map((h) => h.temperature);
+  const min = Math.min(...temps);
+  const range = Math.max(...temps) - min || 1;
+  return (
+    <View style={[styles.panel, { backgroundColor: palette.glass }]}>
+      <Text style={[styles.panelLabel, { color: palette.subtle }]}>Next 12 hours</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hours}>
+        {hours.map((h, i) => {
+          const y = ((h.temperature - min) / range) * CHART_HEIGHT;
+          return (
+            <View key={h.time} style={styles.hour} accessible accessibilityLabel={`${i === 0 ? 'Now' : h.time.slice(11, 16)}, ${deg(h.temperature)}, ${weatherCodeToText(h.weatherCode)}`}>
+              <Text style={[styles.hourTemp, { color: palette.text }]}>{deg(h.temperature)}</Text>
+              <View style={styles.track}>
+                <View style={[styles.bar, { height: y + 8, backgroundColor: palette.accent }]} />
+              </View>
+              <Text style={styles.hourIcon}>{weatherCodeToEmoji(h.weatherCode)}</Text>
+              <Text style={[styles.hourTime, { color: palette.subtle }]}>{i === 0 ? 'Now' : h.time.slice(11, 13) + 'h'}</Text>
+            </View>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+};
 
 /* ——— Styles ——— */
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FA' },
+  fill: { flex: 1 },
 
-  header: {
+  topBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: Platform.select({ ios: 8, android: 12, default: 12 }),
-    paddingBottom: 10,
-  },
-  title: { fontSize: 28, fontWeight: '700', color: '#1C1C1E' },
-
-  unitBtn: { backgroundColor: '#007AFF', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  unitBtnText: { color: '#fff', fontWeight: '600', fontSize: 16 },
-
-  searchContainer: { paddingHorizontal: 20, marginBottom: 8 },
-  searchInput: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    gap: 10,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
+    paddingTop: Platform.select({ ios: 8, default: 16 }),
+    paddingBottom: 8,
   },
+  searchInput: { flex: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontSize: 16 },
+  unitBtn: { borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center', minWidth: 52, alignItems: 'center' },
+  unitBtnText: { fontWeight: '600', fontSize: 16 },
 
-  searchWrapper: { marginHorizontal: 20 },
-  searchList: {
-    maxHeight: 240,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
-  },
-  searchItem: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
-  },
-  searchItemText: { fontSize: 16, color: '#1C1C1E' },
-  searchLoading: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
-    padding: 20,
-    alignItems: 'center',
-  },
+  searchPanel: { marginHorizontal: 16, maxHeight: 320, paddingVertical: 4 },
+  searchItem: { paddingHorizontal: 14, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  searchItemText: { fontSize: 16 },
 
-  content: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 32 },
+  center: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 40 },
+  centerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 20 },
+  message: { fontSize: 16, textAlign: 'center', lineHeight: 22, padding: 16 },
 
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  hero: { alignItems: 'center', paddingTop: 24, paddingBottom: 20 },
+  city: { fontSize: 28, fontWeight: '500' },
+  bigTemp: { fontSize: 96, fontWeight: '200', lineHeight: 104, marginLeft: 24, fontVariant: ['tabular-nums'] },
+  condition: { fontSize: 18, fontWeight: '500' },
+  highLow: { fontSize: 16, marginTop: 4, fontVariant: ['tabular-nums'] },
 
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#E5E5EA',
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  cardTitle: { fontSize: 20, fontWeight: '600', color: '#1C1C1E', textAlign: 'center', marginBottom: 8 },
+  panel: { borderRadius: 18, padding: 14, marginTop: 12 },
+  panelLabel: { fontSize: 13, marginBottom: 10 },
+  hours: { gap: 14, paddingRight: 4 },
+  hour: { alignItems: 'center', width: 40 },
+  hourTemp: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  track: { height: CHART_HEIGHT + 8, justifyContent: 'flex-end', marginVertical: 6 },
+  bar: { width: 6, borderRadius: 3, opacity: 0.85 },
+  hourIcon: { fontSize: 18 },
+  hourTime: { fontSize: 12, marginTop: 2 },
 
-  location: { fontSize: 24, fontWeight: '600', color: '#1C1C1E', textAlign: 'center', marginBottom: 16 },
-  icon: { fontSize: 96, marginBottom: 12 },
-  temp: { fontSize: 72, fontWeight: '300', color: '#1C1C1E', marginBottom: 12 },
-  updated: { fontSize: 14, color: '#8E8E93', marginBottom: 18 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+  stat: { flexGrow: 1, flexBasis: '45%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 },
+  statLabel: { fontSize: 13 },
+  statValue: { fontSize: 22, fontWeight: '600', marginTop: 2, fontVariant: ['tabular-nums'] },
 
-  btn: { borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12 },
-  btnPrimary: { backgroundColor: '#007AFF' },
-  btnSuccess: { backgroundColor: '#34C759' },
-  btnSpaced: { marginTop: 10 },
-  btnText: { color: '#fff', fontWeight: '600', fontSize: 16 },
-
-  emptyIcon: { fontSize: 48, marginBottom: 8 },
-  muted: { fontSize: 16, color: '#8E8E93', textAlign: 'center' },
-  hint: { fontSize: 14, color: '#C7C7CC', textAlign: 'center', marginTop: 6, lineHeight: 20 },
-  error: { color: '#FF3B30', fontSize: 16, textAlign: 'center', marginBottom: 12 },
+  btn: { borderRadius: 14, paddingHorizontal: 24, paddingVertical: 14, alignItems: 'center' },
+  wide: { marginTop: 16 },
+  btnText: { fontWeight: '600', fontSize: 16 },
+  updated: { textAlign: 'center', fontSize: 13, marginTop: 14 },
 });
 
 export default WeatherScreen;
