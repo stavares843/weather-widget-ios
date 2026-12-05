@@ -57,16 +57,17 @@ struct WeatherEntry: TimelineEntry {
     }
 }
 
-/// Same mapping as weatherCodeToEmoji in src/types/weather.ts (WMO weather codes).
-func weatherEmoji(for code: Int) -> String {
+/// Same mapping as weatherCodeToEmoji in src/types/weather.ts (WMO weather codes):
+/// at night, clear and cloudy skies use the moon.
+func weatherEmoji(for code: Int, isDay: Bool = true) -> String {
     switch code {
-    case 0: return "☀️"
-    case 1...3: return "⛅️"
+    case 0, 1: return isDay ? "☀️" : "🌙"
+    case 2, 3: return isDay ? "⛅️" : "☁️"
     case 45...48: return "🌫️"
     case 51...67: return "🌧️"
     case 71...77: return "❄️"
     case 80...99: return "⛈️"
-    default: return "☀️"
+    default: return isDay ? "☀️" : "🌙"
     }
 }
 
@@ -115,6 +116,7 @@ private struct OpenMeteoResponse: Decodable {
     struct Current: Decodable {
         let temperature_2m: Double
         let weather_code: Int
+        let is_day: Int?
     }
     let current: Current
 }
@@ -127,7 +129,7 @@ func fetchCurrentWeather(for saved: WeatherData, completion: @escaping (WeatherD
     components.queryItems = [
         URLQueryItem(name: "latitude", value: String(lat)),
         URLQueryItem(name: "longitude", value: String(lon)),
-        URLQueryItem(name: "current", value: "temperature_2m,weather_code"),
+        URLQueryItem(name: "current", value: "temperature_2m,weather_code,is_day"),
         URLQueryItem(name: "temperature_unit", value: saved.unit == "F" ? "fahrenheit" : "celsius"),
         URLQueryItem(name: "timezone", value: "auto"),
     ]
@@ -143,7 +145,7 @@ func fetchCurrentWeather(for saved: WeatherData, completion: @escaping (WeatherD
 
         var fresh = saved
         fresh.temp = decoded.current.temperature_2m
-        fresh.emoji = weatherEmoji(for: decoded.current.weather_code)
+        fresh.emoji = weatherEmoji(for: decoded.current.weather_code, isDay: decoded.current.is_day != 0)
         fresh.updatedAt = Date()
         completion(fresh)
     }.resume()
