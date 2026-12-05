@@ -70,10 +70,7 @@ struct WeatherProvider: TimelineProvider {
     // MARK: - Load Weather Data
 
     private func loadWeatherData() -> WeatherEntry? {
-        guard let ud = UserDefaults(suiteName: APP_GROUP_ID) else {
-            print("❌ UserDefaults(suiteName:) is nil — check App Group entitlements/Team on BOTH targets.")
-            return nil
-        }
+        guard let ud = UserDefaults(suiteName: APP_GROUP_ID) else { return nil }
 
         let payloadData: Data?
         if let d = ud.data(forKey: WEATHER_KEY) {
@@ -81,7 +78,6 @@ struct WeatherProvider: TimelineProvider {
         } else if let s = ud.string(forKey: WEATHER_KEY)?.data(using: .utf8) {
             payloadData = s
         } else {
-            print("⚠️ No value for key '\(WEATHER_KEY)' in suite \(APP_GROUP_ID)")
             return nil
         }
 
@@ -111,7 +107,6 @@ struct WeatherProvider: TimelineProvider {
                 lastUpdated: w.updatedAt
             )
         } catch {
-            print("❌ Decode failed: \(error). Raw JSON: \(String(data: payloadData!, encoding: .utf8) ?? "<non-utf8>")")
             return nil
         }
     }

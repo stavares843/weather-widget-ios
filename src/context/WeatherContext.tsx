@@ -99,26 +99,14 @@ export const WeatherProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   // Save weather data for widget
   useEffect(() => {
-    console.log('🟢 WeatherContext: currentWeather changed:', state.currentWeather?.location.name);
-    
-    if (state.currentWeather) {
-      AsyncStorage.setItem(STORAGE_KEYS.LAST_WEATHER, JSON.stringify(state.currentWeather));
-      
-      // Save snapshot for widget
-      const snapshot = getWidgetSnapshot();
-      console.log('🟢 WeatherContext: Generated snapshot:', snapshot);
-      
-      if (snapshot) {
-        // Import widgetBridge dynamically to avoid circular dependency
-        import('../services/widgetBridge').then(({ saveWidgetSnapshot }) => {
-          console.log('🟢 WeatherContext: Calling saveWidgetSnapshot...');
-          saveWidgetSnapshot(snapshot);
-        });
-      } else {
-        console.log('⚠️ WeatherContext: Snapshot is null, not saving');
-      }
-    } else {
-      console.log('⚠️ WeatherContext: No current weather, not saving to widget');
+    if (!state.currentWeather) return;
+
+    AsyncStorage.setItem(STORAGE_KEYS.LAST_WEATHER, JSON.stringify(state.currentWeather));
+
+    const snapshot = getWidgetSnapshot();
+    if (snapshot) {
+      // Import widgetBridge dynamically to avoid circular dependency
+      import('../services/widgetBridge').then(({ saveWidgetSnapshot }) => saveWidgetSnapshot(snapshot));
     }
   }, [state.currentWeather, state.temperatureUnit]);
 

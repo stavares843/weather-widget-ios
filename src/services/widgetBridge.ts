@@ -21,36 +21,20 @@ const WidgetData: WidgetDataModule | null = NativeModules.WidgetDataModule || nu
  */
 export const saveWidgetSnapshot = async (snapshot: WeatherSnapshot): Promise<void> => {
   try {
-    console.log('🔵 saveWidgetSnapshot called with:', snapshot);
-    
     const data = JSON.stringify({
       ...snapshot,
       updatedAt: snapshot.updatedAt.toISOString(),
     });
-    
-    console.log('🔵 JSON data:', data);
-    
+
     // Save to AsyncStorage (fallback)
     await AsyncStorage.setItem(WIDGET_DATA_KEY, data);
-    console.log('✅ Saved to AsyncStorage');
-    
-    // Try to save to App Group on iOS
+
+    // Save to the App Group on iOS so the widget can read it
     if (WidgetData) {
-      console.log('🔵 WidgetDataModule found, calling saveToAppGroup...');
-      try {
-        await WidgetData.saveToAppGroup(data);
-        console.log('✅ Widget snapshot saved to App Group');
-      } catch (error) {
-        console.error('❌ Failed to save to App Group:', error);
-      }
-    } else {
-      console.log('❌ WidgetDataModule NOT FOUND - native module not available');
-      console.log('Available modules:', Object.keys(NativeModules));
+      await WidgetData.saveToAppGroup(data);
     }
-    
-    console.log('✅ Widget snapshot save complete');
   } catch (error) {
-    console.error('❌ Failed to save widget snapshot:', error);
+    console.error('Failed to save widget snapshot:', error);
   }
 };
 
@@ -95,9 +79,6 @@ export const reloadWidgets = async (): Promise<void> => {
   try {
     if (WidgetData) {
       await WidgetData.reloadWidgets();
-      console.log('✅ Widgets reloaded manually');
-    } else {
-      console.log('⚠️  Native module not available, cannot reload widgets');
     }
   } catch (error) {
     console.error('Failed to reload widgets:', error);
